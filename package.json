@@ -1,0 +1,31 @@
+{
+  "name": "fgp-collector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FGP pixel collector — POST /e, publish to Pub/Sub, return immediately.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:client": "esbuild client/src/pixel.ts --bundle --minify --format=iife --target=es2018 --outfile=client/dist/pixel.js",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "postbuild": "(npm --prefix dashboard-api ci --no-audit --no-fund || npm --prefix dashboard-api install --no-audit --no-fund) && npm --prefix dashboard-api run build && (npm --prefix dashboard ci --no-audit --no-fund || npm --prefix dashboard install --no-audit --no-fund) && npm --prefix dashboard run build",
+    "posttest": "(npm --prefix dashboard-api ci --no-audit --no-fund || npm --prefix dashboard-api install --no-audit --no-fund) && npm --prefix dashboard-api test && (npm --prefix dashboard ci --no-audit --no-fund || npm --prefix dashboard install --no-audit --no-fund) && npm --prefix dashboard test"
+  },
+  "dependencies": {
+    "@google-cloud/pubsub": "^4.9.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.0",
+    "@types/supertest": "^6.0.2",
+    "esbuild": "^0.24.0",
+    "supertest": "^7.0.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.8"
+  }
+}

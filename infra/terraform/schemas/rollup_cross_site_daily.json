@@ -1,0 +1,32 @@
+[
+  {
+    "name": "day",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "UTC calendar day (partition + display grain), derived from received_at. NULLABLE (never null in practice) so the scheduled-query WRITE_TRUNCATE load — whose results are always NULLABLE — never hits a REQUIRED-mode mismatch."
+  },
+  {
+    "name": "distinct_persons",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "COUNT(DISTINCT master_person_id) resolved on the day. Display-grain distinct — NOT summable across days."
+  },
+  {
+    "name": "cross_site_persons",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Distinct persons who touched more than one distinct site (pixel_id) on the day. Display-grain distinct — NOT summable across days."
+  },
+  {
+    "name": "distinct_sites",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "COUNT(DISTINCT pixel_id) touched on the day. Display-grain distinct — NOT summable across days."
+  },
+  {
+    "name": "event_count",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "COUNT(DISTINCT event_id) attributed to a resolved person on the day (additive across days)."
+  }
+]

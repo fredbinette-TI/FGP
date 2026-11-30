@@ -1,0 +1,185 @@
+# Copy to terraform.tfvars and fill in for your environment.
+# terraform.tfvars is gitignored — never commit real project IDs or state.
+
+project_id = "your-gcp-project-id"
+dataset_id = "fgp_raw"
+location   = "US"
+env        = "dev"
+
+# --- Retention & erasure-by-expiry (FGP-18 / D3) ---
+# raw_pixel_events partitions expire after retention_months (default 25 mo =>
+# ceil(25 * 30.4375) = 761 days). This is a data-minimization DEFAULT: on the
+# next apply for an existing deployment, partitions older than the window begin
+# expiring in the background.
+# retention_months = 25
+#
+# To RETAIN LONGER (or effectively forever), set an explicit day-count override.
+# When non-null it wins over retention_months; use a large value to retain.
+# partition_expiration_days = 3650
+#
+# dead_letter_events stores raw (pre-redaction) payloads that MAY contain
+# unredacted PII and has no hashed key to purge on, so bounded expiry is the
+# ONLY erasure lever for it. Null retains indefinitely (not recommended).
+# deadletter_retention_days = 90
+
+# Keep tables protected in prod. Set to false only for throwaway dev datasets.
+# deletion_protection        = true
+# delete_contents_on_destroy = false
+
+# --- Project API enablement (FGP-1) ---
+# Terraform enables the required GCP APIs so a fresh project self-bootstraps.
+# Set false for orgs that enable APIs centrally; the APIs below are then assumed
+# already on. On a brand-new project the first apply may need a re-run while the
+# newly enabled APIs propagate (~1 min).
+# enable_services = true
+# activate_apis = [
+#   "bigquery.googleapis.com",
+#   "pubsub.googleapis.com",
+#   "run.googleapis.com",
+#   "compute.googleapis.com",
+#   "secretmanager.googleapis.com",
+#   "iam.googleapis.com",
+#   "serviceusage.googleapis.com",
+# ]
+
+# --- Pub/Sub ingest buffer (FGP-6) ---
+# Toggle the whole buffer off to run warehouse-only.
+# enable_pubsub = true
+
+# Topic / subscription names (defaults shown).
+# topic_id            = "fgp-pixel-events"
+# dlq_topic_id        = "fgp-pixel-events-dlq"
+# bq_subscription_id  = "fgp-pixel-events-to-bq"
+# dlq_subscription_id = "fgp-pixel-events-dlq-pull"
+
+# Retain unacked messages for 7 days; ack deadline in seconds (10-600).
+# message_retention_duration = "604800s"
+# ack_deadline_seconds       = 60
+
+# Route a message to the DLQ after this many failed BigQuery-write deliveries (5-100).
+# max_delivery_attempts = 5
+
+# --- Pixel gateway (FGP-7) ---
+# Cloud Run gateway + global HTTPS LB + Cloud CDN + Secret Manager pepper.
+# Toggle the whole edge/compute layer off to run warehouse(+pubsub)-only and
+# avoid the billable LB / static IP / CDN.
+# enable_gateway = true
+
+# Regional compute location for Cloud Run + the Serverless NEG. Distinct from
+# `location` above, which is the BigQuery dataset multi-region.
+# region = "us-central1"
+
+# Cloud Run service name and container image. The Deploy workflow overrides
+# `service` (repo name) and `image` (built or placeholder) via TF_VAR_*.
+# The image default is the public Cloud Run hello placeholder so an apply with
+# no Dockerfile still succeeds.
+# service = "fgp-pixel-gateway"
+# image   = "us-docker.pkg.dev/cloudrun/container/hello"
+
+# Autoscaling bounds for the Cloud Run service.
+# min_instances = 0
+# max_instances = 10
+
+# Grant run.invoker to allUsers for the public pixel (routed through the LB).
+# Set false where a Domain-Restricted-Sharing org policy blocks allUsers.
+# allow_unauthenticated = true
+
+# Optional custom domain for the managed SSL cert + HTTPS (:443). When unset,
+# the LB exposes HTTP (:80) only so it stays applyable without DNS. The managed
+# cert stays PROVISIONING until a DNS A-record points at gateway_lb_ip.
+# domain = "pixel.example.com"
+
+# Cloud CDN cache TTLs (seconds).
+# cdn_default_ttl = 3600
+# cdn_max_ttl     = 86400
+# cdn_client_ttl  = 3600
+
+# Hashing pepper secret. Only the secret CONTAINER is created in IaC; the VALUE
+# is NEVER committed. Supply it out-of-band:
+#   gcloud secrets versions add fgp-pixel-pepper --data-file=- <<< "$PEPPER"
+# or opt in to a Terraform-managed version via a sensitive TF_VAR_pepper_value
+# (never write a real value into this file — *.tfvars is gitignored regardless).
+# pepper_secret_id = "fgp-pixel-pepper"
+# pepper_value     = null
+
+# --- Optional Cloud Armor bot/abuse defense (FGP-19 / D4) ---
+# The optional EDGE complement to the observe-only ingest bot_flag heuristics
+# (which run regardless). Off by default so nothing billable is provisioned and
+# the backend security_policy is null (no-op). Enable to rate-limit abusive
+# source IPs at the load balancer, before the CDN/backend.
+# enable_cloud_armor                  = false
+# cloud_armor_rate_limit_count        = 100    # max requests per client IP ...
+# cloud_armor_rate_limit_interval_sec = 60     # ... per this interval (429 above it)
+# cloud_armor_ban_duration_sec        = 600    # ban repeat offenders for this long
+
+# --- Dashboard API: read-only BigQuery Cloud Run service (FGP-21 / E1) ---
+# A SECOND Cloud Run service serving read-only, partition-filtered warehouse
+# aggregates to the dashboard frontend. Off by default so a default apply is
+# unchanged and adds no billing. No CD path builds its image yet (follow-up);
+# enabling uses dashboard_api_image (the public hello placeholder by default).
+# enable_dashboard_api                = false
+# dashboard_api_service               = "fgp-dashboard-api"
+# dashboard_api_image                 = "us-docker.pkg.dev/cloudrun/container/hello"
+# dashboard_api_min_instances         = 0
+# dashboard_api_max_instances         = 4
+# Not a public pixel — stays private unless explicitly opted in (a real auth
+# story via IAP / an authenticated frontend is out of scope for the skeleton).
+# dashboard_api_allow_unauthenticated = false
+# Hard per-job byte cap (maximumBytesBilled) so a runaway scan is killed, not billed.
+# dashboard_api_max_bytes_billed      = 1073741824
+# Dashboard frontend origins allowed cross-origin. Empty DENIES all (not public).
+# dashboard_api_cors_allowed_origins  = ["https://dashboard.example.com"]
+
+# --- Scheduled rollup tables (FGP-22 / E2) ---
+# Small day-partitioned rollups materialized from the gated VIEWS by a daily
+# BigQuery scheduled query, so dashboards stop re-scanning raw_pixel_events. Off
+# by default so a default apply is unchanged and adds no billing. Enabling
+# provisions the two rollup tables, a dedicated least-privilege scheduler SA, and
+# one scheduled query (data transfer config) per rollup.
+# NOTE: the applier's identity needs roles/iam.serviceAccountUser (actAs) on the
+# scheduler SA to create the transfers; grant it out-of-band to your CI principal.
+# enable_rollups          = false
+# rollup_schedule         = "every 24 hours"    # BigQuery DTS schedule syntax
+# Rolling window (months) the bodies scan back over — the ONLY footprint bound
+# (DTS has no maximumBytesBilled). Null => derive from retention_months.
+# rollup_window_months    = null
+# rollup_identity_table   = "rollup_identity_daily"
+# rollup_cross_site_table = "rollup_cross_site_daily"
+
+# --- Dashboard SPA + shared same-origin front door (FGP-32 / E12) ---
+# ONE external HTTPS LB fronts BOTH the SPA (default route) and the Dashboard
+# API (/api/* route), so the SPA gets same-origin `/api/...` with no CORS. Off
+# by default so a default apply is unchanged and adds no billing (LB + static IP
+# + SPA service are billable). Enabling the dashboard IMPLIES the Dashboard API
+# (its service is turned on so the /api backend exists) and locks both services'
+# ingress to internal+LB-only. The Deploy workflow overrides dashboard_image via
+# TF_VAR_dashboard_image once the dashboard/Dockerfile image is built.
+# enable_dashboard        = false
+# dashboard_service       = "fgp-dashboard"
+# dashboard_image         = "us-docker.pkg.dev/cloudrun/container/hello"
+# dashboard_min_instances = 0
+# dashboard_max_instances = 4
+# Custom domain for the shared LB's managed cert + HTTPS (:443). When unset the
+# LB exposes HTTP (:80) only. REQUIRED when enable_iap = true (IAP mandates
+# HTTPS). The managed cert stays PROVISIONING until a DNS A-record points the
+# domain at dashboard_lb_ip.
+# dashboard_domain        = "dashboard.example.com"
+
+# --- Identity-Aware Proxy (IAP) for the front door (FGP-32 / E12) ---
+# Put ONE Google sign-in in front of BOTH the SPA and the API by enabling IAP on
+# the shared LB backends. Off by default. Requires enable_dashboard + a
+# dashboard_domain (HTTPS). Only iap_members reach the app; the IAP service agent
+# is granted run.invoker on the Cloud Run services and allUsers is NOT granted
+# (fails closed). Provide an OAuth client one of two ways:
+#   (a) iap_create_brand = true  -> creates an ORG-INTERNAL brand + client here.
+#       A brand is a PROJECT SINGLETON and External brands can't be created via
+#       API, so if the project already has a brand use (b) instead.
+#   (b) iap_create_brand = false -> pass an EXISTING client id/secret. The secret
+#       is SENSITIVE — supply via TF_VAR_iap_oauth_client_secret / a repo secret,
+#       NEVER commit it here (*.tfvars is gitignored regardless).
+# enable_iap              = false
+# iap_create_brand        = false
+# iap_support_email       = "iap-support@example.com"   # only when iap_create_brand
+# iap_oauth_client_id     = "1234567890-abc.apps.googleusercontent.com"  # only when NOT creating
+# iap_oauth_client_secret = null                        # SENSITIVE — via TF_VAR, never here
+# iap_members             = ["group:analytics@example.com", "user:alice@example.com"]

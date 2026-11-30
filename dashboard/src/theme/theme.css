@@ -1,0 +1,819 @@
+/*
+ * Dark-first theme. Palette is exposed as CSS custom properties so a later
+ * light toggle only swaps the token set (see ThemeProvider). The default
+ * (dark) palette is tuned for WCAG-AA text contrast on its surfaces.
+ */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1c2128;
+  --border: #30363d;
+  --text: #e6edf3; /* ~13:1 on --bg */
+  --text-muted: #adb7c2; /* ~7:1 on --bg */
+  --accent: #58a6ff;
+  --accent-contrast: #0d1117;
+  --danger: #f85149;
+
+  --radius: 8px;
+  --sidebar-width: 240px;
+  --topbar-height: 56px;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
+}
+
+/* Light token set kept for a later toggle; not the default. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --surface-2: #eaeef2;
+  --border: #d0d7de;
+  --text: #1f2328;
+  --text-muted: #57606a;
+  --accent: #0969da;
+  --accent-contrast: #ffffff;
+  --danger: #cf222e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Shell layout -------------------------------------------------------- */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 8px 12px;
+}
+
+.app-brand__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-link {
+  display: block;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.nav-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.nav-link--active {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-topbar {
+  height: var(--topbar-height);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.app-topbar__title {
+  font-weight: 600;
+}
+
+.app-content {
+  padding: 24px;
+  flex: 1;
+}
+
+/* ---- Page scaffolding ---------------------------------------------------- */
+
+.page__title {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.page__desc {
+  margin: 0 0 20px;
+  color: var(--text-muted);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.panel--placeholder {
+  min-height: 160px;
+  display: grid;
+  place-items: center;
+}
+
+.panel__hint {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.page__note {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 16px 0 0;
+}
+
+/* ---- Content pages (reference / methodology) ----------------------------- */
+
+/* A vertical stack of .panel cards for long-form reference content, in place
+ * of the centered .panel--placeholder used by the stub pages. */
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.panel p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.panel p:last-child {
+  margin-bottom: 0;
+}
+
+.panel code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  color: var(--text);
+}
+
+/* Bordered reference table. */
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+.ref-table th,
+.ref-table td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.ref-table thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.ref-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Coarse / advanced tier chips. */
+.tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.tag--advanced {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Silent-domain alert banner (E9). Reuses the danger accent; sits above the
+ * affected-pixels table inside a .panel. */
+.alert {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--text);
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.alert strong {
+  color: var(--danger);
+}
+
+/* Definition list for the pixel-id / tier reference. */
+.ref-dl {
+  margin: 4px 0 0;
+}
+
+.ref-dl__row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ref-dl__row:first-child {
+  padding-top: 0;
+}
+
+.ref-dl__row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.ref-dl dt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.ref-dl__value {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ref-dl dd {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---- Controls ------------------------------------------------------------ */
+
+.btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+}
+
+.btn--active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---- Data pages (E6: cross-site value) ----------------------------------- */
+
+.cross-site__panel {
+  margin-top: 20px;
+}
+
+.cross-site__panel h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.panel__sub {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+}
+
+.person__panel {
+  margin-top: 20px;
+}
+
+.person__panel h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+/* ---- Realtime activity (E10) --------------------------------------------- */
+
+.realtime__controls {
+  justify-content: space-between;
+}
+
+.realtime__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.realtime__stamp {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.realtime__panel {
+  margin-top: 20px;
+}
+
+.realtime__panel h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+/* ---- Tabs (E8: Person Explorer) ------------------------------------------ */
+
+.tabs {
+  margin-top: 20px;
+}
+
+.tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs__tab {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 8px 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tabs__tab:hover {
+  color: var(--text);
+}
+
+.tabs__tab--active {
+  color: var(--accent);
+  border-color: var(--border);
+  background: var(--surface);
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--surface);
+}
+
+.tabs__tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tabs__panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Window controls ----------------------------------------------------- */
+
+.window-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.window-controls__presets {
+  display: flex;
+  gap: 6px;
+}
+
+.window-controls__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.window-controls__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.window-controls__field input {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-size: 13px;
+  color-scheme: inherit;
+}
+
+.window-controls__field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cross-site__event-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.window-controls__message {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* ---- Report actions + export (E11) --------------------------------------- */
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Per-section export/cross-link row under a chart. */
+.cross-site__section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.cross-site__crosslink {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+/* The self-describing report header is print-only; hidden on screen. */
+.report-print-header {
+  display: none;
+}
+
+/* ---- Stat tiles ---------------------------------------------------------- */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.stat-tile {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.stat-tile__label {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+.stat-tile__value {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-tile__caption {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* ---- Trend chart (inline SVG) -------------------------------------------- */
+
+.trend-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.trend-chart__axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.trend-chart__tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.trend-chart__line {
+  stroke-width: 2;
+}
+
+.trend-chart__dot {
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+
+/* ---- Bar list ------------------------------------------------------------ */
+
+.bar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bar-list__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-list__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.bar-list__label {
+  color: var(--text);
+}
+
+.bar-list__value {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-list__sublabel {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.bar-list__track {
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-list__fill {
+  height: 100%;
+  border-radius: 999px;
+  min-width: 2px;
+}
+
+/* ---- Data pages (E7: overview + domains) --------------------------------- */
+
+.overview__panel,
+.domains__panel {
+  margin-top: 20px;
+}
+
+.overview__panel h2,
+.domains__panel h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+/* ---- Data table (E7: reach-volume tiers) --------------------------------- */
+
+.data-table__caption {
+  caption-side: top;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+/* Visually hidden but available to assistive tech / test queries. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Heatmap (inline SVG) ------------------------------------------------- */
+
+.heatmap {
+  width: 100%;
+  height: auto;
+  max-width: 640px;
+  display: block;
+}
+
+.heatmap__cell {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.heatmap__cell--empty {
+  stroke: var(--border);
+}
+
+.heatmap__label {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ---- Async states -------------------------------------------------------- */
+
+.async {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 80px;
+  color: var(--text-muted);
+}
+
+.async--error {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.async--empty {
+  justify-content: flex-start;
+}
+
+.async__message {
+  margin: 0;
+}
+
+.async--error .async__message {
+  color: var(--danger);
+}
+
+.async__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: async-spin 0.8s linear infinite;
+}
+
+@keyframes async-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .async__spinner {
+    animation: none;
+  }
+}
+
+/* ---- Print: shareable value report → PDF (E11) --------------------------- */
+
+/*
+ * "Print / Save as PDF" is the browser's own print pipeline (no PDF library, to
+ * keep this subpackage dependency-free). This sheet turns the on-screen app into
+ * a clean, self-describing report: chrome + interactive controls are hidden, the
+ * dark palette is forced light so the PDF is legible and not ink-heavy, and the
+ * print-only report header is revealed.
+ */
+@media print {
+  /* Force a light, high-contrast surface regardless of the active theme. */
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #57606a;
+    --accent: #0969da;
+    --accent-contrast: #ffffff;
+    --danger: #cf222e;
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff;
+    color: #1f2328;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Drop the app chrome + every interactive control from the printed page. */
+  .app-sidebar,
+  .app-topbar,
+  .window-controls,
+  .cross-site__event-form,
+  .report-actions,
+  .btn {
+    display: none !important;
+  }
+
+  /* Let the content span the full page once the sidebar is gone. */
+  .app-shell {
+    display: block;
+  }
+
+  .app-content {
+    padding: 0;
+  }
+
+  /* Reveal the self-describing report header. */
+  .report-print-header {
+    display: block;
+    margin-bottom: 16px;
+  }
+
+  /* Keep each panel intact across page breaks. */
+  .panel {
+    border: 1px solid var(--border);
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

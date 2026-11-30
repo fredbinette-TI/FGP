@@ -1,0 +1,20 @@
+[
+  {
+    "name": "day",
+    "type": "DATE",
+    "mode": "NULLABLE",
+    "description": "UTC calendar day (partition + display grain), derived from received_at. NULLABLE (never null in practice) so the scheduled-query WRITE_TRUNCATE load — whose results are always NULLABLE — never hits a REQUIRED-mode mismatch."
+  },
+  {
+    "name": "resolved_identities",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "COUNT(DISTINCT resolved_id) for the day. A display-grain distinct — NOT summable across days."
+  },
+  {
+    "name": "identity_edges",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "COUNT(*) of identity_map co-occurrence edges observed on the day (additive across days)."
+  }
+]

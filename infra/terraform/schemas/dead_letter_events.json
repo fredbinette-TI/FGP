@@ -1,0 +1,56 @@
+[
+  {
+    "name": "error_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique identifier for this dead-letter record."
+  },
+  {
+    "name": "received_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "Gateway ingestion time. Partition column."
+  },
+  {
+    "name": "raw_payload",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Untransformed event body as STRING — payload may be unparseable / invalid JSON."
+  },
+  {
+    "name": "error_stage",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Pipeline stage that rejected the event: decode | parse | validate | transform | load. Cluster column."
+  },
+  {
+    "name": "error_reason",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Short machine-readable reason for the failure."
+  },
+  {
+    "name": "error_detail",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Detailed error message / stack trace."
+  },
+  {
+    "name": "source_ip",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Source IP address of the request."
+  },
+  {
+    "name": "ingest_pipeline",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name/version of the pipeline that attempted ingestion."
+  },
+  {
+    "name": "attributes",
+    "type": "JSON",
+    "mode": "NULLABLE",
+    "description": "Additional structured metadata about the failed event."
+  }
+]

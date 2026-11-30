@@ -1,0 +1,176 @@
+[
+  {
+    "name": "event_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Dedupe key — client/gateway-assigned UUID for the event."
+  },
+  {
+    "name": "received_at",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "Gateway ingestion time. Partition column."
+  },
+  {
+    "name": "event_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Client-reported event time."
+  },
+  {
+    "name": "event_name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Event name / type. Cluster column."
+  },
+  {
+    "name": "pixel_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Tenant pixel identifier. Cluster column."
+  },
+  {
+    "name": "account_id",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Tenant account identifier."
+  },
+  {
+    "name": "source_ip",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Source IP address of the request."
+  },
+  {
+    "name": "user_agent",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "User-Agent header of the request."
+  },
+  {
+    "name": "raw_payload",
+    "type": "JSON",
+    "mode": "REQUIRED",
+    "description": "Untransformed event body, stored as JSON for queryability."
+  },
+  {
+    "name": "http_headers",
+    "type": "JSON",
+    "mode": "NULLABLE",
+    "description": "Request HTTP headers captured at ingestion."
+  },
+  {
+    "name": "ingest_pipeline",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name/version of the pipeline that ingested the event."
+  },
+  {
+    "name": "schema_version",
+    "type": "INT64",
+    "mode": "NULLABLE",
+    "description": "Schema version of the event payload."
+  },
+  {
+    "name": "ti_uid",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Durable per-browser user id (ti_uid cookie)."
+  },
+  {
+    "name": "ti_global",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Durable cross-property/global id (ti_global cookie)."
+  },
+  {
+    "name": "ti_sess",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Session id (ti_sess cookie)."
+  },
+  {
+    "name": "email_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Peppered HMAC-SHA256 of the normalized lead email; null when absent or un-peppered."
+  },
+  {
+    "name": "phone_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Peppered HMAC-SHA256 of the normalized lead phone; null when absent or un-peppered."
+  },
+  {
+    "name": "device_fp",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Peppered HMAC-SHA256 of the canonical device-fingerprint signals; weak fallback join key, null when absent or un-peppered."
+  },
+  {
+    "name": "device_fp_confidence",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Derived confidence [0,1] of the fingerprint's discriminating power; the cookieless re-link gate in identity_map. Null exactly when device_fp is null. Null on pre-v7 rows (treated as below-threshold: historical device_fp stitching stops)."
+  },
+  {
+    "name": "device_fp_ios_guarded",
+    "type": "BOOL",
+    "mode": "NULLABLE",
+    "description": "The Apple/Safari anti-fingerprinting guard fired: confidence capped and re-link disabled so distinct Apple devices don't false-merge. Null exactly when device_fp is null. Null on pre-v7 rows."
+  },
+  {
+    "name": "tracking_allowed",
+    "type": "BOOL",
+    "mode": "NULLABLE",
+    "description": "Whether tracking was permitted for this event (consent gate). False nulls the identity/PII/device_fp columns and excludes the row from the identity-resolution view. Null on pre-v5 rows (treated as allowed)."
+  },
+  {
+    "name": "consent_state",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Resolved consent state (granted/denied) when a decision was made; null when unresolved."
+  },
+  {
+    "name": "consent_reason",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Which signal decided consent (optout/gpc/dnt/payload/default); audit-only provenance for DSAR. Not an enforcement gate — tracking_allowed remains the boolean gate. Null when unresolved (pre-v8 rows)."
+  },
+  {
+    "name": "prev_page_url",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Previous intra-session page URL, reconstructed server-side from the ti_page first-party cookie; null when unknown."
+  },
+  {
+    "name": "bot_flag",
+    "type": "BOOL",
+    "mode": "NULLABLE",
+    "description": "Observe-only bot/abuse flag stamped at ingest (FGP-19). Operational metadata, not consent-gated (stamped even on a denied hit). Enforcement is downstream: identity_map excludes rows where bot_flag IS TRUE. Null on pre-v9 rows (treated as human/not-a-bot)."
+  },
+  {
+    "name": "bot_reason",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Categorical provenance token for why bot_flag was set (ua:crawler/ua:automation/ua:empty/fp:headless); a bounded enum, never the raw User-Agent. Null when not a bot, the classifier is disabled, or on pre-v9 rows."
+  },
+  {
+    "name": "lead_value",
+    "type": "FLOAT64",
+    "mode": "NULLABLE",
+    "description": "Standardized numeric value/score of the event (FGP-33) — the SUM/AVG value-rollup input; finite and >= 0. Commerce/intent metadata, not consent-gated. Null when absent/malformed or on pre-v10 rows."
+  },
+  {
+    "name": "listing",
+    "type": "JSON",
+    "mode": "NULLABLE",
+    "description": "Structured listing object as sent (id/price/url/…), JSON-typed like raw_payload (FGP-33). Commerce/intent metadata, not consent-gated. Null unless a plain object or on pre-v10 rows."
+  },
+  {
+    "name": "vehicle",
+    "type": "JSON",
+    "mode": "NULLABLE",
+    "description": "Structured vehicle attributes as sent (make/model/year/vin/…), JSON-typed like raw_payload (FGP-33). Commerce/intent metadata, not consent-gated. Null unless a plain object or on pre-v10 rows."
+  }
+]
