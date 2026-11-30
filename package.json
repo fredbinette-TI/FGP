@@ -16,6 +16,7 @@
     "posttest": "(npm --prefix dashboard-api ci --no-audit --no-fund || npm --prefix dashboard-api install --no-audit --no-fund) && npm --prefix dashboard-api test && (npm --prefix dashboard ci --no-audit --no-fund || npm --prefix dashboard install --no-audit --no-fund) && npm --prefix dashboard test"
   },
   "dependencies": {
+    "@aws-sdk/client-firehose": "^3.1181.0",
     "@google-cloud/pubsub": "^4.9.0",
     "express": "^4.21.2"
   },

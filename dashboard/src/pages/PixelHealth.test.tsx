@@ -94,8 +94,15 @@ describe('PixelHealth page', () => {
     expect(
       await screen.findByText('All domains active — no pixel went silent in this window.'),
     ).toBeInTheDocument();
-    // No alert banner in the healthy case.
-    await waitFor(() => expect(screen.queryByText(/went silent/)).toBeNull());
+    // No alert banner in the healthy case. (The empty-state copy itself says
+    // "no pixel went silent", so assert on the alert role, not the text.)
+    await waitFor(() =>
+      expect(
+        screen
+          .queryAllByRole('alert')
+          .some((a) => /went silent/.test(a.textContent ?? '')),
+      ).toBe(false),
+    );
   });
 
   it('renders an error with a working Retry for the health table', async () => {

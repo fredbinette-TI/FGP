@@ -42,7 +42,10 @@ Browser-facing behavior:
   `ti_optout` cookie and clears the identity cookies.
 
 Configuration (`src/config.ts`, all via env): `PORT` (default `8080`),
-`FGP_PEPPER` (required — fail-closed), `FGP_PUBSUB_TOPIC` (empty ⇒ Noop publish),
+`FGP_PEPPER` (required — fail-closed), `FGP_FIREHOSE_STREAM` (AWS: Amazon Data
+Firehose stream → Snowflake; takes precedence) / `FGP_PUBSUB_TOPIC` (GCP) —
+both empty ⇒ Noop publish, `FGP_FIREHOSE_DEADLETTER_STREAM` / `FGP_DEADLETTER_TOPIC`
+(optional dead-letter targets),
 `FGP_CORS_ALLOWED_ORIGINS` (comma list; empty ⇒ reflect-any),
 `FGP_DEFAULT_CONSENT` (`granted`|`denied`, default `granted`),
 `FGP_HONOR_DNT_GPC` (bool, default on).

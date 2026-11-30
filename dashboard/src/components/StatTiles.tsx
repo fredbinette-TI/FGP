@@ -19,7 +19,9 @@ export interface StatTilesProps {
 
 export function StatTiles({ tiles, ariaLabel = 'Key metrics' }: StatTilesProps) {
   return (
-    <dl className="stat-tiles" aria-label={ariaLabel}>
+    // role="group": a bare <dl> has no ARIA role, so its aria-label would
+    // otherwise be dropped by assistive tech (and by role queries).
+    <dl className="stat-tiles" role="group" aria-label={ariaLabel}>
       {tiles.map((tile) => (
         <div key={tile.key} className="stat-tile">
           <dt className="stat-tile__label">{tile.label}</dt>

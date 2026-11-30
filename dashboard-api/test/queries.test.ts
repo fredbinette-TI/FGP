@@ -150,11 +150,12 @@ describe("buildIdTypeBreakdownQuery", () => {
       50,
     );
     // Both sides of the co-occurrence edge are unnested into one (type, value) set.
-    expect(sql).toContain("STRUCT(id_type_a AS id_type, id_value_a AS id_value)");
-    expect(sql).toContain("STRUCT(id_type_b AS id_type, id_value_b AS id_value)");
+    expect(sql).toContain("SELECT id_type_a AS id_type, id_value_a AS id_value");
+    expect(sql).toContain("SELECT id_type_b AS id_type, id_value_b AS id_value");
+    expect(sql).toContain("UNION ALL");
     // Counts distinct id_value per type — the hash is aggregated away.
     expect(sql).toContain("COUNT(DISTINCT id.id_value) AS resolved_ids");
-    expect(sql).toContain("GROUP BY id_type");
+    expect(sql).toContain("GROUP BY id.id_type");
     // Never projects id_value out of the warehouse.
     expect(sql).not.toContain("id_value AS");
     // Always partition-filtered; bound LIMIT; no interpolated user literal.

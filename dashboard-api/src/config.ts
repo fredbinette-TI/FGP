@@ -90,12 +90,35 @@ export interface Config {
    * to 1.
    */
   silentMinEvents: number;
+  /**
+   * Which warehouse the read path queries: `bigquery` (GCP, default) or
+   * `snowflake` (the AWS migration target). `FGP_WAREHOUSE`.
+   */
+  warehouse: WarehouseEngine;
+  /** Snowflake connection settings; present iff `warehouse === "snowflake"`. */
+  snowflake?: SnowflakeConfig;
+}
+
+export type WarehouseEngine = "bigquery" | "snowflake";
+
+/** Snowflake settings, all from env (`SNOWFLAKE_*`). Key-pair auth only. */
+export interface SnowflakeConfig {
+  account: string;
+  username: string;
+  /** PEM private key (injected from AWS Secrets Manager). */
+  privateKey: string;
+  role: string;
+  warehouse: string;
+  database: string;
+  schema: string;
+  statementTimeoutSeconds: number;
+  poolMax: number;
 }
 
 /** Parse the Dashboard API config from the environment. Fail-closed on bad
  *  numeric/boolean values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return {
+  const config: Config = {
     port: Number(env.PORT) || 8080,
     projectId: (env.GCP_PROJECT_ID ?? "").trim(),
     dataset: parseNonEmpty(env.FGP_DATASET, "fgp_raw"),
@@ -138,6 +161,53 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       1,
       "FGP_SILENT_MIN_EVENTS",
     ),
+    ...loadWarehouse(env),
+  };
+  // On Snowflake the query builders' (projectId, dataset) pair addresses
+  // (database, schema), so relation refs resolve as DATABASE.SCHEMA.RELATION.
+  if (config.snowflake) {
+    config.projectId = config.snowflake.database;
+    config.dataset = config.snowflake.schema;
+  }
+  return config;
+}
+
+/**
+ * Resolve the warehouse engine and, for Snowflake, its connection settings.
+ * Fail-closed: selecting Snowflake without its required settings refuses to
+ * boot rather than silently serving empty dashboards.
+ */
+export function loadWarehouse(
+  env: NodeJS.ProcessEnv,
+): { warehouse: WarehouseEngine; snowflake?: SnowflakeConfig } {
+  const raw = (env.FGP_WAREHOUSE ?? "").trim().toLowerCase();
+  if (raw === "" || raw === "bigquery") return { warehouse: "bigquery" };
+  if (raw !== "snowflake") {
+    throw new Error(`FGP_WAREHOUSE must be "bigquery" or "snowflake", got "${raw}"`);
+  }
+  const required = (key: string): string => {
+    const value = (env[key] ?? "").trim();
+    if (!value) throw new Error(`${key} is required when FGP_WAREHOUSE=snowflake`);
+    return value;
+  };
+  return {
+    warehouse: "snowflake",
+    snowflake: {
+      account: required("SNOWFLAKE_ACCOUNT"),
+      username: required("SNOWFLAKE_USER"),
+      // Env-injected PEMs often arrive with literal "\n"; restore real newlines.
+      privateKey: required("SNOWFLAKE_PRIVATE_KEY").replace(/\\n/g, "\n"),
+      role: required("SNOWFLAKE_ROLE"),
+      warehouse: required("SNOWFLAKE_WAREHOUSE"),
+      database: required("SNOWFLAKE_DATABASE"),
+      schema: parseNonEmpty(env.SNOWFLAKE_SCHEMA, "FGP_RAW"),
+      statementTimeoutSeconds: parsePositiveInt(
+        env.FGP_SF_STATEMENT_TIMEOUT_SECONDS,
+        60,
+        "FGP_SF_STATEMENT_TIMEOUT_SECONDS",
+      ),
+      poolMax: parsePositiveInt(env.FGP_SF_POOL_MAX, 5, "FGP_SF_POOL_MAX"),
+    },
   };
 }
 

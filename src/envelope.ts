@@ -241,7 +241,10 @@ export function buildEnvelope(input: EnvelopeInput): Envelope {
     prev_page_url: input.prevPageUrl ?? null,
     // Operational metadata — NOT consent-gated (stamped even on a denied hit).
     bot_flag: input.bot?.flag ?? false,
-    bot_reason: input.bot?.reason ?? null,
+    // `none` is the classifier's not-a-bot token; the column is null when not a
+    // bot (see warehouse/ddl/raw_pixel_events.sql), so never persist "none".
+    bot_reason:
+      input.bot?.reason && input.bot.reason !== "none" ? input.bot.reason : null,
     // Commerce/intent metadata — NOT consent-gated (product context, not PII).
     lead_value: leadFields.lead_value,
     listing: leadFields.listing,

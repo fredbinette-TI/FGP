@@ -34,3 +34,12 @@ jobs:
           npm ci || npm install --no-audit --no-fund
           npm run build --if-present
           npm test --if-present
+
+      # Offline warehouse checks: BigQuery schema parity, Snowflake SQL syntax,
+      # and BigQuery-vs-Snowflake view equivalence on a sample (no cloud access).
+      - name: Warehouse SQL checks
+        run: |
+          python3 -m pip install --quiet sqlglot duckdb
+          python3 scripts/validate_schemas.py
+          python3 scripts/validate_snowflake_sql.py
+          python3 scripts/compare_snowflake_views.py
