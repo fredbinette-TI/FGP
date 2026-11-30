@@ -10,11 +10,12 @@ order; Terraform (`snowflakedb/snowflake` provider) should take over afterwards.
 
 | File | What |
 |---|---|
-| `ddl/00_account_setup.sql` | Database, schema, warehouses, resource monitor, roles, key-pair service users |
+| `infra/snowflake` (Terraform) | Database, schema, warehouses, roles, key-pair service users, grants — **preferred** |
+| `ddl/00_account_setup.sql` | Manual alternative to `infra/snowflake` (skip if Terraform was applied) |
 | `ddl/01_raw_pixel_events.sql`, `ddl/01_dead_letter_events.sql` | Landing tables (loaded by Amazon Data Firehose) |
 | `ddl/02_identity_map.sql` → `03_person_map.sql` → `04_cross_site_value.sql` | Views (dependency order) |
 | `ddl/05_rollup_tables.sql` | Daily rollup tables |
-| `ddl/06_grants.sql` | Object grants per role |
+| `ddl/06_grants.sql` | Manual alternative to the Terraform future grants (skip if Terraform was applied) |
 | `tasks/rollups_and_retention.sql` | Daily rollup rebuilds + retention delete (replaces partition expiry) |
 | `dsar/*.sql` | Operator-run DSAR erasure runbooks |
 

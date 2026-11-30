@@ -1,0 +1,18 @@
+region                       = "us-east-2"
+collector_domain             = "px.example.com"
+certificate_arn              = "arn:aws:acm:us-east-2:123456789012:certificate/..."
+terraform_state_bucket       = "fgp-terraform-state"
+snowflake_account_url        = "https://carsalesltd-traderinteractive.snowflakecomputing.com"
+snowflake_account_identifier = "carsalesltd-traderinteractive"
+cors_allowed_origins         = []
+
+# Dashboard (off until an OIDC app exists):
+# enable_dashboard = true
+# dashboard_domain = "fgp-dashboard.example.com"
+# dashboard_oidc = {
+#   issuer                 = "https://<idp>/oauth2/default"
+#   authorization_endpoint = "https://<idp>/oauth2/default/v1/authorize"
+#   token_endpoint         = "https://<idp>/oauth2/default/v1/token"
+#   user_info_endpoint     = "https://<idp>/oauth2/default/v1/userinfo"
+#   client_id              = "<client id>"
+# }
