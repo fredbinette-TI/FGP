@@ -79,7 +79,7 @@ jobs:
         id: image
         if: steps.guard.outputs.wired == 'true'
         run: |
-          SERVICE="${GITHUB_REPOSITORY##*/}"
+          SERVICE="$(echo "${GITHUB_REPOSITORY##*/}" | tr '[:upper:]' '[:lower:]')"  # image/registry names must be lowercase
           REGION="${{ vars.GCP_REGION }}"
           PROJECT="${{ vars.GCP_PROJECT_ID }}"
           if [ -f Dockerfile ]; then
@@ -104,7 +104,9 @@ jobs:
           TF_VAR_region: ${{ vars.GCP_REGION }}
           TF_VAR_image: ${{ steps.image.outputs.image }}
         run: |
-          SERVICE="${GITHUB_REPOSITORY##*/}"
+          # Cloud Run names must be lowercase, so a repo named e.g. "FGP" maps to "fgp"
+          # (a no-op for repos that are already lowercase).
+          SERVICE="$(echo "${GITHUB_REPOSITORY##*/}" | tr '[:upper:]' '[:lower:]')"
           export TF_VAR_service="$SERVICE"
           # Remote state in GCS so applies are idempotent and locked. Bucket: the optional
           # TF_STATE_BUCKET var, else derived from the project id. Create if missing
