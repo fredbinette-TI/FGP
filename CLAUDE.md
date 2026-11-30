@@ -31,6 +31,11 @@ terraform -chdir=infra/terraform validate
 # Schema JSON validity + DDL <-> schema parity (drift check)
 python3 scripts/validate_schemas.py
 
+# Snowflake port (AWS migration): syntax check + BigQuery-vs-Snowflake view
+# equivalence on a sample. Needs `pip install sqlglot duckdb`.
+python3 scripts/validate_snowflake_sql.py
+python3 scripts/compare_snowflake_views.py
+
 # Root build/test — these ALSO fan out into the dashboard-api subpackage
 # (root postbuild/posttest run `npm --prefix dashboard-api ...`), so a failing
 # dashboard test fails the root gate. Both need `npm install` (network) first.

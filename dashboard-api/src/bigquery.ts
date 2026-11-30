@@ -1,5 +1,6 @@
 import { BigQuery } from "@google-cloud/bigquery";
 import type { Config } from "./config.js";
+import { SnowflakeClient, createSnowflakeExecutor } from "./snowflake.js";
 
 /** A single result row from a query. Untyped by design — each route shapes its
  *  own rows. */
@@ -96,11 +97,16 @@ export class NoopQueryClient implements QueryClient {
 }
 
 /**
- * Chooses the query client from config: the real lazy {@link BigQueryClient}
- * normally, or the {@link NoopQueryClient} degrade when `bqEnabled` is false.
+ * Chooses the query client from config: the {@link NoopQueryClient} degrade
+ * when `bqEnabled` (`FGP_BQ_ENABLED`) is false, a lazy `SnowflakeClient` when
+ * `FGP_WAREHOUSE=snowflake`, else the real lazy {@link BigQueryClient}.
  */
 export function createQueryClient(config: Config): QueryClient {
   if (!config.bqEnabled) return new NoopQueryClient();
+  if (config.warehouse === "snowflake" && config.snowflake) {
+    const sf = config.snowflake;
+    return new SnowflakeClient(() => createSnowflakeExecutor(sf));
+  }
   return new BigQueryClient({
     projectId: config.projectId,
     location: config.location,

@@ -249,9 +249,20 @@ export function collectRouter(
           : {};
       const prevPage = resolvePrevPage({
         cookies,
+        // The GET beacon carries its fields in the query string, not the body,
+        // so fall back to the query when the body has no page/referrer.
         currentPageUrl:
-          payloadObj.page_url ?? payloadObj.url ?? payloadObj.href,
-        referrer: payloadObj.referrer ?? payloadObj.referer,
+          payloadObj.page_url ??
+          payloadObj.url ??
+          payloadObj.href ??
+          query.page_url ??
+          query.url ??
+          query.href,
+        referrer:
+          payloadObj.referrer ??
+          payloadObj.referer ??
+          query.referrer ??
+          query.referer,
         mint: decision.allowIdentity,
         optedOut: decision.optedOut,
         sanitizeOpts: {

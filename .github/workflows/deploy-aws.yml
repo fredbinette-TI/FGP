@@ -1,0 +1,95 @@
+# AWS deploy (migration target). INERT until the repo Actions variables below
+# exist, so it is safe on main before the AWS account is ready:
+#   AWS_DEPLOY_ROLE_ARN   — output github_deploy_role_arn of infra/aws
+#   AWS_REGION            — e.g. us-east-2
+#   TF_STATE_BUCKET       — S3 bucket for infra/aws state
+#   FGP_COLLECTOR_DOMAIN, FGP_CERTIFICATE_ARN,
+#   FGP_SNOWFLAKE_ACCOUNT_URL, FGP_SNOWFLAKE_ACCOUNT_IDENTIFIER
+# The very first `terraform apply` (which creates the deploy role itself) is run
+# by a person with admin credentials; see infra/aws/README.md.
+name: Deploy (AWS)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_image_tag: ${{ github.sha }}
+      TF_VAR_terraform_state_bucket: ${{ vars.TF_STATE_BUCKET }}
+      TF_VAR_collector_domain: ${{ vars.FGP_COLLECTOR_DOMAIN }}
+      TF_VAR_certificate_arn: ${{ vars.FGP_CERTIFICATE_ARN }}
+      TF_VAR_snowflake_account_url: ${{ vars.FGP_SNOWFLAKE_ACCOUNT_URL }}
+      TF_VAR_snowflake_account_identifier: ${{ vars.FGP_SNOWFLAKE_ACCOUNT_IDENTIFIER }}
+    steps:
+      - name: Check AWS wiring
+        id: guard
+        run: |
+          if [ -n "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ] && [ -n "${{ vars.AWS_REGION }}" ] \
+             && [ -n "${{ vars.TF_STATE_BUCKET }}" ]; then
+            echo "wired=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "AWS deploy not wired yet (repo variables missing) — skipping."
+            echo "wired=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.wired == 'true'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.guard.outputs.wired == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.guard.outputs.wired == 'true'
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform init
+        if: steps.guard.outputs.wired == 'true'
+        run: |
+          terraform -chdir=infra/aws init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=fgp/aws.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}"
+
+      # Repositories must exist before images can be pushed.
+      - name: Ensure ECR repositories
+        if: steps.guard.outputs.wired == 'true'
+        run: terraform -chdir=infra/aws apply -input=false -auto-approve -target=aws_ecr_repository.service
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: steps.guard.outputs.wired == 'true'
+        id: ecr
+
+      - name: Build and push images
+        if: steps.guard.outputs.wired == 'true'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker build -t "$REGISTRY/fgp/collector:$TAG" .
+          docker push "$REGISTRY/fgp/collector:$TAG"
+          docker build -t "$REGISTRY/fgp/dashboard-api:$TAG" dashboard-api
+          docker push "$REGISTRY/fgp/dashboard-api:$TAG"
+          docker build -t "$REGISTRY/fgp/dashboard:$TAG" dashboard
+          docker push "$REGISTRY/fgp/dashboard:$TAG"
+
+      - name: Terraform apply
+        if: steps.guard.outputs.wired == 'true'
+        run: terraform -chdir=infra/aws apply -input=false -auto-approve

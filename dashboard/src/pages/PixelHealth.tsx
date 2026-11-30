@@ -63,6 +63,10 @@ export function PixelHealth() {
   );
 
   const healthRows = health.data?.rows ?? [];
+  // Measure staleness against the window the SERVER actually answered for (its
+  // `window` echo), falling back to the requested one. The server may default or
+  // clamp `until`, so the request value is not always the true window end.
+  const staleRef = health.data?.window?.until ?? until;
   const silentRows = silent.data?.rows ?? [];
   const hasSilent = silentRows.length > 0;
 
@@ -91,7 +95,7 @@ export function PixelHealth() {
         key: 'status',
         header: 'Status',
         render: (r) => {
-          const stale = daysStale(r.lastSeen, until) > STALE_DAYS;
+          const stale = daysStale(r.lastSeen, staleRef) > STALE_DAYS;
           return (
             <span className={`tag${stale ? '' : ' tag--advanced'}`}>
               {stale ? 'Stale' : 'Active'}
@@ -100,7 +104,7 @@ export function PixelHealth() {
         },
       },
     ],
-    [until],
+    [staleRef],
   );
 
   return (

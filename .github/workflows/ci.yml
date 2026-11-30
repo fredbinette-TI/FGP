@@ -34,3 +34,36 @@ jobs:
           npm ci || npm install --no-audit --no-fund
           npm run build --if-present
           npm test --if-present
+
+      # Offline warehouse checks: BigQuery schema parity, Snowflake SQL syntax,
+      # and BigQuery-vs-Snowflake view equivalence on a sample (no cloud access).
+      - name: Warehouse SQL checks
+        run: |
+          python3 -m pip install --quiet sqlglot duckdb
+          python3 scripts/validate_schemas.py
+          python3 scripts/validate_snowflake_sql.py
+          python3 scripts/compare_snowflake_views.py
+
+  # Static validation of the AWS + Snowflake Terraform roots (no credentials:
+  # init -backend=false only downloads providers). The GCP root is unchanged.
+  terraform-validate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        root: [infra/aws, infra/snowflake]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: fmt
+        run: terraform -chdir=${{ matrix.root }} fmt -check -recursive -diff
+
+      - name: init
+        run: terraform -chdir=${{ matrix.root }} init -backend=false -input=false
+
+      - name: validate
+        run: terraform -chdir=${{ matrix.root }} validate

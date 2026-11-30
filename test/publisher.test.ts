@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Envelope } from "../src/envelope.js";
 import type { DeadLetterEnvelope } from "../src/deadletter.js";
+import { PutRecordCommand } from "@aws-sdk/client-firehose";
 import {
   createPublisher,
+  FirehosePublisher,
   NoopPublisher,
   PubSubPublisher,
 } from "../src/publisher.js";
@@ -125,5 +127,97 @@ describe("PubSubPublisher", () => {
     await publisher.publishEvent(envelope);
     // Singleton: built once, reused across publishes.
     expect(factory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createPublisher (Firehose)", () => {
+  it("returns a FirehosePublisher when a stream is configured", () => {
+    expect(
+      createPublisher({ FGP_FIREHOSE_STREAM: "fgp-pixel-events" }),
+    ).toBeInstanceOf(FirehosePublisher);
+  });
+
+  it("prefers Firehose over Pub/Sub when both are configured", () => {
+    expect(
+      createPublisher({
+        FGP_FIREHOSE_STREAM: "fgp-pixel-events",
+        FGP_PUBSUB_TOPIC: "fgp-pixel-events",
+      }),
+    ).toBeInstanceOf(FirehosePublisher);
+  });
+
+  it("ignores a whitespace-only stream name", () => {
+    expect(createPublisher({ FGP_FIREHOSE_STREAM: "  " })).toBeInstanceOf(
+      NoopPublisher,
+    );
+  });
+});
+
+describe("FirehosePublisher", () => {
+  function fakeSender() {
+    const commands: PutRecordCommand[] = [];
+    const send = vi.fn(async (command: PutRecordCommand) => {
+      commands.push(command);
+      return { RecordId: "r1" };
+    });
+    return { send, commands };
+  }
+
+  function decode(command: PutRecordCommand): string {
+    return Buffer.from(command.input.Record!.Data as Uint8Array).toString("utf8");
+  }
+
+  it("puts the envelope as one newline-terminated JSON record to the stream", async () => {
+    const sender = fakeSender();
+    const publisher = new FirehosePublisher("fgp-pixel-events", () => sender);
+
+    await publisher.publishEvent(envelope);
+
+    expect(sender.send).toHaveBeenCalledTimes(1);
+    const cmd = sender.commands[0];
+    expect(cmd).toBeInstanceOf(PutRecordCommand);
+    expect(cmd.input.DeliveryStreamName).toBe("fgp-pixel-events");
+    const text = decode(cmd);
+    expect(text.endsWith("\n")).toBe(true);
+    expect(JSON.parse(text)).toEqual(envelope);
+  });
+
+  it("builds the client lazily and reuses it", async () => {
+    const sender = fakeSender();
+    const factory = vi.fn(() => sender);
+    const publisher = new FirehosePublisher("s", factory);
+    expect(factory).not.toHaveBeenCalled();
+
+    await publisher.publishEvent(envelope);
+    await publisher.publishEvent(envelope);
+
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(sender.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts dead-letters to the dead-letter stream when configured", async () => {
+    const sender = fakeSender();
+    const publisher = new FirehosePublisher("main", () => sender, "dlq");
+
+    await publisher.publishDeadLetter(deadLetter);
+
+    expect(sender.commands[0].input.DeliveryStreamName).toBe("dlq");
+    expect(JSON.parse(decode(sender.commands[0]))).toEqual(deadLetter);
+  });
+
+  it("no-ops dead-letters when no dead-letter stream is configured", async () => {
+    const sender = fakeSender();
+    const publisher = new FirehosePublisher("main", () => sender);
+
+    await publisher.publishDeadLetter(deadLetter);
+
+    expect(sender.send).not.toHaveBeenCalled();
+  });
+
+  it("propagates send failures so the caller can react", async () => {
+    const publisher = new FirehosePublisher("main", () => ({
+      send: vi.fn().mockRejectedValue(new Error("throttled")),
+    }));
+    await expect(publisher.publishEvent(envelope)).rejects.toThrow("throttled");
   });
 });

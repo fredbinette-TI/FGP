@@ -205,7 +205,7 @@ export function Leads() {
               error={summary.error}
               isEmpty={!summary.loading && summaryRows.length === 0}
               onRetry={summary.reload}
-              emptyMessage={`No leads for “${event}” in this window.`}
+              emptyMessage={`No daily leads to chart for “${event}” in this window.`}
             >
               <TrendChart
                 labels={trendLabels}
