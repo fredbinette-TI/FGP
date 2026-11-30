@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+dist
+test
+infra
+warehouse
+scripts
+**/*.md
+.gitignore
+.dockerignore
+npm-debug.log

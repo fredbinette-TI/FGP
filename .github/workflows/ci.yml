@@ -1,0 +1,36 @@
+# GO-104: generic CI quality gate scaffolded into every Ghost-provisioned repo. This MUST
+# be named `CI` — the engine matches a run named CI (CI_WORKFLOW_NAME in stageprogress.ts)
+# to drive the ticket "QA in progress" -> "Ready to release", and the `build-test` job below
+# emits the check automerge.yml gates on. Convention over configuration: it green-lights a
+# starter repo that has no scripts yet (`--if-present`), but becomes a REAL gate the moment
+# the coding agent adds build/test scripts — a failing test then fails CI.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # A starter repo may have no package.json yet -> pass green. Once one exists,
+      # install (`npm ci` needs a lockfile, so fall back to `npm install`) then run the
+      # standard build/test only if those scripts are defined (`--if-present`).
+      - name: Install, build, test
+        run: |
+          if [ ! -f package.json ]; then
+            echo "no package.json yet — starter repo passes green"
+            exit 0
+          fi
+          npm ci || npm install --no-audit --no-fund
+          npm run build --if-present
+          npm test --if-present

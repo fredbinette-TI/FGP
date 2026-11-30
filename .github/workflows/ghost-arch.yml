@@ -1,0 +1,55 @@
+# M11 (GO-19): Architecture agent. Triggered by "@ghost" on a newly opened issue.
+# READ-ONLY: reads the current code and posts ONE "## Architecture Plan" comment
+# on the issue (files/modules, approach, risks, test plan). Makes NO code changes.
+# Runs in claude-code-action AGENT mode, so it posts via `gh issue comment` (the
+# sticky/tracking-comment tool does not exist in agent mode). The comment carries a
+# hidden marker <!-- next:arch-plan --> so the engine recognises it as the agent's
+# hand-off (a human pasting the header alone won't have it). The engine then hands
+# off to the coding agent (@ghost-code).
+name: Ghost Architecture
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read # READ-ONLY: cannot push code
+  issues: write # only to post the plan comment
+  id-token: write
+
+jobs:
+  architecture:
+    if: contains(github.event.issue.body, '@ghost')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GH_PAT }}
+          trigger_phrase: "@ghost"
+          prompt: |
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+            TITLE: ${{ github.event.issue.title }}
+
+            You are the ARCHITECTURE agent in a three-phase pipeline. This phase is
+            READ-ONLY: do NOT edit files, create a branch, or open a PR.
+
+            Read the current code relevant to this ticket, then write an architecture
+            plan and post it as a SINGLE issue comment. The comment body MUST START
+            with the exact header line "## Architecture Plan" and cover:
+            - Files / modules to touch
+            - Approach / interfaces
+            - Risks
+            - Test plan
+            The comment body MUST END with this exact hidden marker on its own line
+            (it lets the engine recognise your hand-off): <!-- next:arch-plan -->
+
+            Post it using: gh issue comment ${{ github.event.issue.number }} --body "<your plan>"
+            Only post a GitHub comment - do not submit the plan as a chat message.
+            Then STOP; the engine hands off to the coding agent.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Bash(gh issue comment:*)"

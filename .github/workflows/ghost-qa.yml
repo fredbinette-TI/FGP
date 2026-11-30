@@ -1,0 +1,53 @@
+# M11 (GO-19): QA agent. Triggered by "@ghost-qa" (posted by the engine after the
+# PR's CI succeeds). READ-ONLY review: reads the ## Architecture Plan, the
+# ## Implementation comment, and the PR diff + CI result, then posts ONE "## QA"
+# comment (what was tested + how, meets-acceptance + follows-plan, pass/concerns).
+# Runs in claude-code-action AGENT mode, so it posts via `gh issue comment` and the
+# job-level `if:` (not trigger_phrase) gates it. No code changes.
+name: Ghost QA
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read # READ-ONLY
+  issues: write # only to post the QA comment
+  pull-requests: write # to comment on the PR
+  id-token: write
+
+jobs:
+  qa:
+    # GATE: only run when the triggering comment explicitly contains @ghost-qa
+    # (the engine's hand-off). Without this the agent-mode action runs on EVERY
+    # comment and loops. See ghost-arch.yml / claude.yml.
+    if: github.event.comment && contains(github.event.comment.body, '@ghost-qa')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GH_PAT }}
+          trigger_phrase: "@ghost-qa"
+          prompt: |
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+
+            You are the QA agent in a three-phase pipeline. This phase is READ-ONLY:
+            do NOT change code. Read the "## Architecture Plan" and "## Implementation"
+            comments on the issue (use `gh issue view ${{ github.event.issue.number }} --comments`),
+            plus the PR diff + CI result, then post ONE issue comment that STARTS with
+            the exact header "## QA" and states:
+            - WHAT you tested and HOW
+            - Whether it meets the acceptance criteria AND follows the plan
+            - The result: pass | concerns (with specifics)
+
+            Post it using: gh issue comment ${{ github.event.issue.number }} --body "<your QA notes>"
+            Only post a GitHub comment - do not submit the notes as a chat message.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Bash(gh issue comment:*),Bash(gh issue view:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"

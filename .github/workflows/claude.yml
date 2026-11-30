@@ -1,0 +1,39 @@
+# Ghost CODING agent (M11) — implements a ticket after the Architecture agent.
+# Triggered by "@ghost-code" (posted by the engine once the "## Architecture Plan"
+# comment exists). TAG MODE: no custom `prompt`, so claude-code-action's built-in
+# branch -> commit -> push -> PR flow runs. The engine's "@ghost-code implement GO-XX
+# per the ## Architecture Plan above." comment is the instruction, and the plan
+# comment is in the issue context the agent reads.
+# The job-level `if:` restricts this to @ghost-code comments — in agent OR tag mode a
+# missing gate would run on every comment. trigger_phrase adds a second guard.
+name: Ghost
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  ghost:
+    if: >-
+      (github.event.comment && contains(github.event.comment.body, '@ghost-code')) ||
+      (github.event.review && contains(github.event.review.body, '@ghost-code'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GH_PAT }}
+          trigger_phrase: "@ghost-code"

@@ -1,0 +1,120 @@
+# GO-104/GO-105: generic keyless Deploy scaffolded into every Ghost-provisioned repo. This
+# MUST be named `Deploy` — the engine matches a Deploy run succeeding on `main`
+# (DEPLOY_WORKFLOW_NAME in stageprogress.ts, isProdDeploySuccess) to drive the ticket to its
+# DONE status -> "Released". Keep `name: Deploy` succeeding on `main` or that signal breaks.
+#
+# GO-105 makes it a REAL CD: with the per-repo Actions VARIABLES set (WIF_PROVIDER / DEPLOY_SA
+# / GCP_PROJECT_ID / GCP_REGION, from the GO-103 keyless WIF identity) it does keyless
+# (Workload Identity Federation) auth -> setup-gcloud -> setup-terraform -> `terraform apply`
+# against the scaffolded `infra/terraform/` module (a Cloud Run service) in the PROJECT's GCP.
+# The apply is declarative + idempotent and uses a GCS remote-state backend (bucket derived
+# from GCP_PROJECT_ID, or the optional TF_STATE_BUCKET var) so overlapping pushes lock rather
+# than race; a `concurrency:` group serialises them further.
+#
+# GO-106: those four vars are AUTO-WIRED by the orchestrator during provisioning (from the keyless
+# GO-103 deploy identity), so on a provisioned repo this runs a REAL apply out of the box and
+# "Released" means genuinely deployed. Setting them by hand is only a FALLBACK.
+#
+# It still DEGRADES GREEN: with the vars unset it logs that the deploy identity isn't wired yet and
+# exits 0 — a GREEN Deploy run still fires on main, so the loop reaches "Released" while a
+# live deploy waits only on those repo variables (auto-wired, or set by an operator). NOTE:
+# degrade-green means Released != live-deployed until the vars are wired (documented in README/CLAUDE).
+# No hardcoded owner/repo/project — the service name derives from the $GITHUB_REPOSITORY env
+# var and the target project/region from the repo vars.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialise overlapping pushes to main so two `terraform apply`s never race on one state file
+# (GCS state locking is the backstop; this avoids even starting a second run in parallel).
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # required for keyless WIF auth
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gate the whole deploy on the per-repo vars being present. Until an operator sets
+      # them, this no-ops GREEN so the ticket still reaches "Released".
+      - id: guard
+        run: |
+          if [ -n "${{ vars.WIF_PROVIDER }}" ] && [ -n "${{ vars.DEPLOY_SA }}" ] \
+             && [ -n "${{ vars.GCP_PROJECT_ID }}" ] && [ -n "${{ vars.GCP_REGION }}" ]; then
+            echo "wired=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy identity not wired yet — set repo Actions variables WIF_PROVIDER, DEPLOY_SA, GCP_PROJECT_ID and GCP_REGION to enable a live deploy. Skipping deploy (green)."
+            echo "wired=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Authenticate to Google Cloud (keyless WIF)
+        if: steps.guard.outputs.wired == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+
+      - name: Set up gcloud
+        if: steps.guard.outputs.wired == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up Terraform
+        if: steps.guard.outputs.wired == 'true'
+        uses: hashicorp/setup-terraform@v3
+
+      # Resolve the container image to deploy. Only build when the repo actually has a
+      # Dockerfile; a starter repo with none falls back to a public placeholder image so
+      # `terraform apply` still succeeds (declarative) and the Deploy run stays GREEN and
+      # reaches "Released". Artifact Registry repo is create-or-adopt (idempotent).
+      - name: Resolve deploy image
+        id: image
+        if: steps.guard.outputs.wired == 'true'
+        run: |
+          SERVICE="${GITHUB_REPOSITORY##*/}"
+          REGION="${{ vars.GCP_REGION }}"
+          PROJECT="${{ vars.GCP_PROJECT_ID }}"
+          if [ -f Dockerfile ]; then
+            AR_REPO="ghost"
+            gcloud artifacts repositories create "$AR_REPO" \
+              --repository-format=docker --location="$REGION" --project="$PROJECT" --quiet \
+              2>/dev/null || true
+            gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+            IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${AR_REPO}/${SERVICE}:${GITHUB_SHA}"
+            gcloud builds submit --tag "$IMAGE" --project="$PROJECT" --quiet
+          else
+            echo "no Dockerfile — deploying a placeholder image so the CD stays green"
+            IMAGE="us-docker.pkg.dev/cloudrun/container/hello"
+          fi
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform apply (real CD to the project's GCP)
+        if: steps.guard.outputs.wired == 'true'
+        working-directory: infra/terraform
+        env:
+          TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+          TF_VAR_region: ${{ vars.GCP_REGION }}
+          TF_VAR_image: ${{ steps.image.outputs.image }}
+        run: |
+          SERVICE="${GITHUB_REPOSITORY##*/}"
+          export TF_VAR_service="$SERVICE"
+          # Remote state in GCS so applies are idempotent and locked. Bucket: the optional
+          # TF_STATE_BUCKET var, else derived from the project id. Create if missing
+          # (idempotent — ignore "already exists").
+          BUCKET="${{ vars.TF_STATE_BUCKET }}"
+          if [ -z "$BUCKET" ]; then BUCKET="${{ vars.GCP_PROJECT_ID }}-ghost-tfstate"; fi
+          gcloud storage buckets create "gs://${BUCKET}" \
+            --project="${{ vars.GCP_PROJECT_ID }}" --location="${{ vars.GCP_REGION }}" \
+            --uniform-bucket-level-access 2>/dev/null || true
+          terraform init -input=false \
+            -backend-config="bucket=${BUCKET}" \
+            -backend-config="prefix=cloud-run/${SERVICE}"
+          terraform apply -auto-approve -input=false

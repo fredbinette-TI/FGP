@@ -1,0 +1,38 @@
+# Zero-click loop (KAN-1249 follow-up) — when @claude (or anyone) pushes a
+# claude/** branch, open a PR automatically if one doesn't already exist. The
+# claude-code-action sometimes pushes its branch but stops before opening the PR
+# (token limits); this closes that gap. Uses GH_PAT so the resulting
+# pull_request event cascades into CI + auto-merge.
+name: Auto-open PR for AI branches
+
+on:
+  push:
+    branches:
+      - 'claude/**'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open PR if none exists
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          branch="${GITHUB_REF_NAME}"
+          count=$(gh pr list --head "$branch" --state open --json number --jq 'length')
+          if [ "$count" = "0" ]; then
+            # Title from the head commit subject — works with the shallow checkout.
+            # (gh pr create --fill needs the full origin/main...HEAD range, which the
+            # shallow clone can't resolve, so we set title/body explicitly instead.)
+            title=$(git log -1 --pretty=%s)
+            gh pr create --base main --head "$branch" \
+              --title "$title" \
+              --body "Automated PR for \`$branch\` — runs CI + auto-merge. See the linked issue for context."
+          else
+            echo "PR already open for $branch — nothing to do."
+          fi
